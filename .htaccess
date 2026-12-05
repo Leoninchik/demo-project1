@@ -1,0 +1,81 @@
+# LEM Solutions RU — hardened Apache configuration
+# Protects against common attacks and sets security headers.
+
+# === ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ ДЛЯ lead.php ===
+# Раскомментируйте строки ниже и вставьте ваши реальные токены и ID чатов
+# (либо задайте их в панели управления хостингом).
+# <IfModule mod_env.c>
+#     SetEnv TELEGRAM_BOT_TOKEN "ВСТАВЬТЕ_НОВЫЙ_ТОКЕН_TELEGRAM"
+#     SetEnv TELEGRAM_CHAT_ID "-5496511328"
+#     SetEnv MAX_BOT_TOKEN "ВСТАВЬТЕ_НОВЫЙ_ТОКЕН_MAX"
+#     SetEnv MAX_CHAT_ID "-81574035667107"
+# </IfModule>
+
+# Disable directory listing
+Options -Indexes -MultiViews
+
+# Protect system / sensitive files
+<FilesMatch "(^\.|\.(env|bak|sql|log|ini|sh|yml|yaml|json|lock|md|phar)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Explicitly protect common secret files
+<FilesMatch "^(composer\.(json|lock)|package(-lock)?\.json|\.git|Dockerfile|docker-compose\.yml)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Security headers
+<IfModule mod_headers.c>
+    # Prevent MIME sniffing
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Clickjacking protection
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    # Referrer policy
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # HSTS (включите только после подтверждения работы сайта исключительно по HTTPS)
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+    # XSS filter (legacy browsers)
+    Header always set X-XSS-Protection "1; mode=block"
+
+    # Permissions Policy
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+
+    # Content Security Policy (разрешены домены Яндекс Метрики и Вебвизора)
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://mc.yandex.ru https://mc.yandex.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mc.yandex.ru https://mc.yandex.com; font-src 'self' data:; connect-src 'self' https://mc.yandex.ru https://mc.yandex.com wss://mc.yandex.ru; child-src 'self' blob: https://mc.yandex.ru; frame-src 'self' blob: https://mc.yandex.ru; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none';"
+
+    # Remove server version leakage when possible
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+</IfModule>
+
+# Prefer HTTPS (раскомментируйте после подключения SSL-сертификата)
+# <IfModule mod_rewrite.c>
+#     RewriteEngine On
+#     RewriteCond %{HTTPS} off
+#     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>
+
+# Block common exploit probes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{QUERY_STRING} (<|%3C).*script.*(>|%3E) [NC,OR]
+    RewriteCond %{QUERY_STRING} GLOBALS(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} _REQUEST(=|\[|\%[0-9A-Z]{0,2})
+    RewriteRule .* - [F,L]
+</IfModule>
